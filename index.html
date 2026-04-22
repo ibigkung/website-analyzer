@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Website Potential & E-commerce Analyzer v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tailwindcss/2.2.19/tailwind.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg-primary: #050d1a;
+    --bg-secondary: #071428;
+    --bg-card: #0a1f3d;
+    --bg-card-hover: #0d2650;
+    --border: #1a3a6e;
+    --border-bright: #2563eb;
+    --accent: #3b82f6;
+    --accent-bright: #60a5fa;
+    --accent-glow: rgba(59,130,246,0.3);
+    --text-primary: #e8f0fe;
+    --text-secondary: #8bafd9;
+    --text-dim: #4a6fa5;
+    --green: #10b981;
+    --green-bg: rgba(16,185,129,0.1);
+    --red: #ef4444;
+    --red-bg: rgba(239,68,68,0.1);
+    --yellow: #f59e0b;
+    --grid-line: rgba(26,58,110,0.4);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 0;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, black 30%, transparent 100%);
+  }
+
+  /* Glowing orbs */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    animation: orb-drift 8s ease-in-out infinite alternate;
+  }
+  .orb-1 {
+    width: 400px; height: 400px;
+    background: radial-gradient(circle, rgba(37,99,235,0.15) 0%, transparent 70%);
+    top: -100px; left: -100px;
+  }
+  .orb-2 {
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, rgba(16,185,129,0.08) 0%, transparent 70%);
+    bottom: 100px; right: 0;
+    animation-delay: -4s;
+  }
+  @keyframes orb-drift {
+    0% { transform: translate(0,0) scale(1); }
+    100% { transform: translate(30px,20px) scale(1.1); }
+  }
+
+  .app-wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+  }
+
+  /* Header */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 40px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-group { display: flex; align-items: center; gap: 14px; }
+  .logo-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent) 0%, #1d4ed8 100%);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+  .logo-icon svg { width: 24px; height: 24px; }
+  .brand-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--text-primary);
+  }
+  .brand-sub {
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 14px;
+    background: var(--green-bg);
+    border: 1px solid rgba(16,185,129,0.3);
+    border-radius: 20px;
+    font-size: 12px;
+    color: var(--green);
+    font-family: 'Space Mono', monospace;
+  }
+  .status-dot {
+    width: 7px; height: 7px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* Stats strip */
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    transition: border-color 0.2s, transform 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .stat-card:hover { border-color: var(--border-bright); transform: translateY(-2px); }
+  .stat-card:hover::after { opacity: 1; }
+  .stat-label { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 8px; }
+  .stat-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1;
+  }
+  .stat-value.green { color: var(--green); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.blue { color: var(--accent-bright); }
+
+  /* Main panel */
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .panel-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(255,255,255,0.01);
+  }
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title svg { width: 16px; height: 16px; color: var(--accent); }
+
+  /* Textarea */
+  .url-textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    padding: 20px 24px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text-primary);
+    resize: vertical;
+    min-height: 180px;
+    outline: none;
+    caret-color: var(--accent);
+  }
+  .url-textarea::placeholder { color: var(--text-dim); }
+  .url-textarea:focus { background: rgba(59,130,246,0.02); }
+
+  /* Action bar */
+  .action-bar {
+    padding: 16px 24px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .url-counter {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    font-family: 'Sora', sans-serif;
+    letter-spacing: 0.02em;
+  }
+  .btn svg { width: 16px; height: 16px; }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent) 0%, #1d4ed8 100%);
+    color: white;
+    box-shadow: 0 4px 15px var(--accent-glow);
+  }
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 25px rgba(59,130,246,0.5);
+  }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover {
+    border-color: var(--border-bright);
+    color: var(--text-primary);
+    background: rgba(59,130,246,0.05);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    padding: 8px 14px;
+    font-size: 12px;
+  }
+  .btn-ghost:hover { color: var(--text-secondary); }
+
+  /* Results panel */
+  .results-header {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  .search-box {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    min-width: 260px;
+    transition: border-color 0.2s;
+  }
+  .search-box:focus-within { border-color: var(--border-bright); }
+  .search-box svg { width: 16px; height: 16px; color: var(--text-dim); flex-shrink: 0; }
+  .search-box input {
+    background: none; border: none; outline: none;
+    color: var(--text-primary);
+    font-family: 'Sora', sans-serif;
+    font-size: 13px;
+    width: 100%;
+  }
+  .search-box input::placeholder { color: var(--text-dim); }
+
+  .filter-tabs { display: flex; gap: 4px; }
+  .filter-tab {
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: all 0.2s;
+    color: var(--text-dim);
+    background: none;
+    font-family: 'Sora', sans-serif;
+  }
+  .filter-tab:hover { color: var(--text-secondary); border-color: var(--border); }
+  .filter-tab.active {
+    color: var(--accent-bright);
+    background: rgba(59,130,246,0.1);
+    border-color: rgba(59,130,246,0.3);
+  }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { border-bottom: 1px solid var(--border); }
+  th {
+    padding: 12px 20px;
+    text-align: left;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  tbody tr {
+    border-bottom: 1px solid rgba(26,58,110,0.3);
+    transition: background 0.15s;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(59,130,246,0.04); }
+  td {
+    padding: 13px 20px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    vertical-align: middle;
+  }
+
+  .url-cell {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--accent-bright);
+    max-width: 340px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .url-cell a { color: inherit; text-decoration: none; }
+  .url-cell a:hover { text-decoration: underline; }
+
+  .type-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.2);
+    color: var(--accent-bright);
+    white-space: nowrap;
+  }
+  .type-badge.general { background: rgba(71,85,105,0.2); border-color: rgba(71,85,105,0.3); color: #94a3b8; }
+  .type-badge.ecom { background: rgba(59,130,246,0.12); border-color: rgba(59,130,246,0.25); color: #60a5fa; }
+  .type-badge.booking { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.25); color: #fbbf24; }
+  .type-badge.finance { background: rgba(16,185,129,0.1); border-color: rgba(16,185,129,0.25); color: #34d399; }
+  .type-badge.marketplace { background: rgba(139,92,246,0.1); border-color: rgba(139,92,246,0.25); color: #a78bfa; }
+
+  .potential-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .badge-yes { background: var(--green-bg); border: 1px solid rgba(16,185,129,0.35); color: var(--green); }
+  .badge-no { background: var(--red-bg); border: 1px solid rgba(239,68,68,0.3); color: var(--red); }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+  /* Keywords highlight */
+  .keywords-cell { font-size: 11px; color: var(--text-dim); max-width: 200px; }
+  .kw-tag {
+    display: inline-block;
+    padding: 1px 6px;
+    background: rgba(59,130,246,0.1);
+    border-radius: 3px;
+    margin: 1px 2px;
+    color: var(--accent-bright);
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    padding: 60px 24px;
+    text-align: center;
+  }
+  .empty-icon {
+    width: 56px; height: 56px;
+    margin: 0 auto 16px;
+    background: rgba(59,130,246,0.08);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .empty-icon svg { width: 28px; height: 28px; color: var(--text-dim); }
+  .empty-title { font-size: 15px; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; }
+  .empty-sub { font-size: 13px; color: var(--text-dim); }
+
+  /* Progress bar */
+  .progress-wrap {
+    padding: 20px 24px;
+    display: none;
+  }
+  .progress-track {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.3s ease;
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+  .progress-label { font-size: 12px; color: var(--text-dim); font-family: 'Space Mono', monospace; }
+
+  /* Row number */
+  .row-num { color: var(--text-dim); font-family: 'Space Mono', monospace; font-size: 11px; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-primary); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--border-bright); }
+
+  /* ============================================================
+     OCR INFO BAR (Tesseract offline notice)
+  ============================================================ */
+  .ocr-info-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    background: rgba(59,130,246,0.05);
+    border: 1px solid rgba(59,130,246,0.18);
+    border-radius: 10px;
+    margin-bottom: 0;
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.6;
+  }
+  .ocr-info-bar svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+  .ocr-info-bar strong { color: var(--accent-bright); }
+
+  /* OCR Progress overlay */
+  .ocr-progress {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 24px 24px;
+    background: rgba(5,13,26,0.6);
+    border-radius: 10px;
+    margin: 12px 24px;
+    border: 1px solid var(--border);
+    text-align: center;
+  }
+  .ocr-progress.active { display: flex; }
+  .ocr-ring {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    animation: spin 0.9s linear infinite;
+    flex-shrink: 0;
+  }
+  .ocr-label { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+  .ocr-sub { font-size: 11px; color: var(--text-dim); font-family: 'Space Mono', monospace; }
+
+  /* Per-page progress bar */
+  .ocr-page-bar-wrap {
+    width: 100%; max-width: 380px;
+  }
+  .ocr-page-info {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px; font-size: 11px; font-family: 'Space Mono', monospace;
+    color: var(--text-dim);
+  }
+  .ocr-page-info span:last-child { color: var(--accent-bright); }
+  .ocr-bar-track {
+    height: 5px; background: var(--border); border-radius: 3px; overflow: hidden;
+    position: relative;
+  }
+  .ocr-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-bright));
+    border-radius: 3px;
+    width: 0%;
+    transition: width 0.25s ease;
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+  /* Page thumbnail strip */
+  .ocr-pages {
+    display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 360px;
+  }
+  .ocr-page-dot {
+    width: 30px; height: 30px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9px; font-family: 'Space Mono', monospace;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text-dim);
+    transition: all 0.3s;
+    position: relative; overflow: hidden;
+  }
+  .ocr-page-dot.done {
+    background: var(--green-bg);
+    border-color: rgba(16,185,129,0.4);
+    color: var(--green);
+  }
+  .ocr-page-dot.active {
+    background: rgba(59,130,246,0.15);
+    border-color: var(--accent);
+    color: var(--accent-bright);
+  }
+  /* shimmer on active dot */
+  .ocr-page-dot.active::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(59,130,246,0.3), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+  }
+  .ocr-conf {
+    font-size: 10px; font-family: 'Space Mono', monospace;
+    padding: 2px 8px; border-radius: 4px;
+    background: rgba(16,185,129,0.08);
+    border: 1px solid rgba(16,185,129,0.2);
+    color: var(--green);
+  }
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 28px 24px;
+    margin: 0 24px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: rgba(59,130,246,0.02);
+    position: relative;
+    text-align: center;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(59,130,246,0.06);
+  }
+  .upload-zone.drag-over { border-style: solid; }
+  .upload-zone input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon {
+    width: 44px; height: 44px;
+    background: rgba(59,130,246,0.1);
+    border: 1px solid rgba(59,130,246,0.2);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .upload-icon svg { width: 22px; height: 22px; color: var(--accent-bright); }
+  .upload-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+  .upload-sub { font-size: 11px; color: var(--text-dim); }
+
+  .file-type-pills { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  .file-pill {
+    padding: 3px 10px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    font-family: 'Space Mono', monospace;
+  }
+  .pill-xlsx { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); color: #34d399; }
+  .pill-csv  { background: rgba(245,158,11,0.1);  border: 1px solid rgba(245,158,11,0.3);  color: #fbbf24; }
+  .pill-pdf  { background: rgba(239,68,68,0.1);   border: 1px solid rgba(239,68,68,0.3);   color: #f87171; }
+
+  /* Upload result toast */
+  .upload-toast {
+    margin: 12px 24px 0;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Space Mono', monospace;
+  }
+  .upload-toast.success {
+    background: var(--green-bg);
+    border: 1px solid rgba(16,185,129,0.3);
+    color: var(--green);
+  }
+  .upload-toast.error {
+    background: var(--red-bg);
+    border: 1px solid rgba(239,68,68,0.3);
+    color: var(--red);
+  }
+  .upload-toast.info {
+    background: rgba(59,130,246,0.08);
+    border: 1px solid rgba(59,130,246,0.25);
+    color: var(--accent-bright);
+  }
+  .toast-spinner {
+    width: 14px; height: 14px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Column picker modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(5,13,26,0.85);
+    backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--bg-card);
+    border: 1px solid var(--border-bright);
+    border-radius: 16px;
+    padding: 28px;
+    width: 480px;
+    max-width: 95vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    animation: modal-in 0.2s ease;
+  }
+  @keyframes modal-in {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .modal-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+  .modal-sub { font-size: 12px; color: var(--text-dim); margin-bottom: 20px; }
+  .col-list { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; margin-bottom: 20px; }
+  .col-item {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 13px;
+  }
+  .col-item:hover { border-color: var(--accent); background: rgba(59,130,246,0.06); color: var(--accent-bright); }
+  .col-item.recommended {
+    border-color: rgba(16,185,129,0.4);
+    background: rgba(16,185,129,0.05);
+    color: var(--green);
+  }
+  .col-item.recommended:hover { background: rgba(16,185,129,0.12); }
+  .col-badge { font-size: 10px; padding: 2px 7px; border-radius: 3px; font-family: 'Space Mono', monospace; }
+  .badge-rec { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-idx { background: rgba(59,130,246,0.12); color: var(--text-dim); font-size: 10px; }
+  .col-preview { font-size: 10px; color: var(--text-dim); margin-top: 3px; font-family: 'Space Mono', monospace; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+  /* Divider */
+  .upload-divider {
+    display: flex; align-items: center; gap: 12px;
+    margin: 16px 24px 0;
+    font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em;
+  }
+  .upload-divider::before, .upload-divider::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  /* Tooltip */
+  [title] { cursor: help; }
+
+  /* Animations */
+  @keyframes row-in {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .row-animate { animation: row-in 0.2s ease both; }
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .fade-in { animation: fade-in 0.35s ease both; }
+
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  .shimmer {
+    background: linear-gradient(90deg, var(--bg-card) 0%, rgba(59,130,246,0.1) 50%, var(--bg-card) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  /* ============================================================
+     CONFIDENCE BADGES
+  ============================================================ */
+  .conf-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 4px;
+    font-size: 11px; font-weight: 600;
+    font-family: 'Space Mono', monospace;
+    white-space: nowrap;
+  }
+  .conf-high   { background: rgba(16,185,129,0.12);  border: 1px solid rgba(16,185,129,0.3); color: #34d399; }
+  .conf-medium { background: rgba(245,158,11,0.1);   border: 1px solid rgba(245,158,11,0.3); color: #fbbf24; }
+  .conf-low    { background: rgba(239,68,68,0.1);    border: 1px solid rgba(239,68,68,0.3);  color: #f87171; }
+  .conf-review { background: rgba(139,92,246,0.1);   border: 1px solid rgba(139,92,246,0.3); color: #a78bfa; }
+
+  /* ============================================================
+     SORTABLE TABLE HEADERS
+  ============================================================ */
+  th.sortable { cursor: pointer; user-select: none; }
+  th.sortable:hover { color: var(--accent-bright); }
+  .sort-icon { display: inline-block; margin-left: 4px; opacity: 0.4; font-size: 10px; }
+  th.sort-asc  .sort-icon,
+  th.sort-desc .sort-icon { opacity: 1; color: var(--accent-bright); }
+
+  /* ============================================================
+     CHART PANEL
+  ============================================================ */
+  .chart-panel {
+    display: none;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .chart-panel.visible { display: block; }
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 240px 1fr;
+    gap: 0;
+  }
+  .chart-donut-wrap {
+    padding: 24px;
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  }
+  .chart-donut-wrap canvas { max-width: 180px; max-height: 180px; }
+  .chart-legend { width: 100%; display: flex; flex-direction: column; gap: 7px; }
+  .legend-item {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; color: var(--text-secondary);
+    font-family: 'Space Mono', monospace;
+  }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .legend-count { margin-left: auto; color: var(--text-primary); font-weight: 700; }
+  .chart-bar-wrap {
+    padding: 24px;
+    display: flex; flex-direction: column; justify-content: center; gap: 14px;
+  }
+  .chart-bar-title { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; }
+  .bar-label { font-size: 11px; color: var(--text-secondary); min-width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s cubic-bezier(0.16,1,0.3,1); }
+  .bar-count { font-size: 11px; color: var(--text-dim); min-width: 24px; text-align: right; font-family: 'Space Mono', monospace; }
+
+  /* ============================================================
+     STORAGE NOTICE
+  ============================================================ */
+  .storage-notice {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 16px;
+    background: rgba(59,130,246,0.04);
+    border-bottom: 1px solid var(--border);
+    font-size: 11px; color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+  }
+  .storage-notice svg { width: 13px; height: 13px; color: var(--accent); flex-shrink: 0; }
+  .storage-notice a { color: var(--accent-bright); cursor: pointer; text-decoration: underline; }
+
+  /* ============================================================
+     REVIEW FLAG
+  ============================================================ */
+  .review-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; border-radius: 3px;
+    font-size: 10px; font-family: 'Space Mono', monospace;
+    background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.25); color: #a78bfa;
+    margin-left: 4px;
+  }
+
+  /* ============================================================
+     DEDUP NOTICE
+  ============================================================ */
+  .dedup-notice {
+    font-size: 11px; color: var(--yellow); font-family: 'Space Mono', monospace;
+    padding: 4px 0;
+  }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    .stats-strip { grid-template-columns: repeat(2, 1fr); }
+    .results-header { flex-direction: column; align-items: stretch; }
+    .search-box { min-width: unset; }
+    .filter-tabs { overflow-x: auto; }
+  }
+  @media (max-width: 480px) {
+    .stats-strip { grid-template-columns: 1fr 1fr; }
+    .header { flex-direction: column; align-items: flex-start; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+
+<div class="app-wrapper">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="logo-group">
+      <div class="logo-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="1.8">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-name">WEB ANALYZER <span style="font-size:10px;color:var(--accent);background:rgba(59,130,246,0.12);padding:1px 6px;border-radius:3px;border:1px solid rgba(59,130,246,0.25);">v2</span></div>
+        <div class="brand-sub">Website Potential & E-commerce Intelligence</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div class="status-pill">
+        <span class="status-dot"></span>
+        SYSTEM ONLINE
+      </div>
+    </div>
+  </header>
+
+  <!-- Stats Strip -->
+  <div class="stats-strip" id="statsStrip">
+    <div class="stat-card fade-in" style="animation-delay:0.05s">
+      <div class="stat-label">URLs Analyzed</div>
+      <div class="stat-value blue" id="statTotal">0</div>
+    </div>
+    <div class="stat-card fade-in" style="animation-delay:0.1s">
+      <div class="stat-label">High Potential</div>
+      <div class="stat-value green" id="statYes">0</div>
+    </div>
+    <div class="stat-card fade-in" style="animation-delay:0.15s">
+      <div class="stat-label">Low Potential</div>
+      <div class="stat-value red" id="statNo">0</div>
+    </div>
+    <div class="stat-card fade-in" style="animation-delay:0.2s">
+      <div class="stat-label">Conversion Rate</div>
+      <div class="stat-value" id="statRate" style="color:var(--yellow)">—</div>
+    </div>
+  </div>
+
+  <!-- Chart Panel (hidden until results) -->
+  <div class="chart-panel" id="chartPanel">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/>
+        </svg>
+        Summary Chart
+      </div>
+      <button class="btn btn-ghost" onclick="document.getElementById('chartPanel').classList.remove('visible')" style="font-size:12px;">ซ่อน</button>
+    </div>
+    <div class="chart-grid">
+      <div class="chart-donut-wrap">
+        <canvas id="donutChart"></canvas>
+        <div class="chart-legend" id="chartLegend"></div>
+      </div>
+      <div class="chart-bar-wrap">
+        <div class="chart-bar-title">จำนวนตามประเภทเว็บไซต์</div>
+        <div id="barChart"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Input Panel -->
+  <div class="panel fade-in" style="animation-delay:0.25s">
+    <div class="panel-header">
+      <div class="panel-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+        </svg>
+        URL Input — วาง URL 1 ต่อบรรทัด
+      </div>
+      <button class="btn btn-ghost" onclick="clearInput()">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+        Clear
+      </button>
+    </div>
+
+    <!-- OCR Info Bar (Tesseract offline) -->
+    <div style="padding: 20px 24px 0;">
+      <div class="ocr-info-bar">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <div>
+          <strong>PDF OCR — ทำงาน Offline 100%</strong> ด้วย Tesseract.js · รองรับ PDF สแกน (image-based) ·
+          ใช้เวลาประมาณ <strong>30–60 วินาที/หน้า</strong> ขึ้นอยู่กับความซับซ้อนของภาพ ·
+          ภาษาที่รองรับ: <strong>อังกฤษ + ไทย</strong> (โหลด language data ครั้งแรกอัตโนมัติ)
+        </div>
+      </div>
+    </div>
+
+    <!-- Upload Zone -->
+    <div style="padding-top:10px;">
+      <div class="upload-zone" id="uploadZone"
+        ondragover="handleDragOver(event)"
+        ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event)"
+      >
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.pdf" onchange="handleFileSelect(event)">
+        <div class="upload-icon">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+        </div>
+        <div>
+          <div class="upload-title">อัปโหลดไฟล์เพื่อดึง URL อัตโนมัติ</div>
+          <div class="upload-sub" style="margin-top:4px;">คลิกเพื่อเลือกไฟล์ หรือลากและวางที่นี่</div>
+        </div>
+        <div class="file-type-pills">
+          <span class="file-pill pill-xlsx">XLSX / XLS</span>
+          <span class="file-pill pill-csv">CSV</span>
+          <span class="file-pill pill-pdf">PDF (Tesseract OCR)</span>
+        </div>
+      </div>
+
+      <!-- OCR Progress -->
+      <div class="ocr-progress" id="ocrProgress">
+        <div style="display:flex;align-items:center;gap:14px;width:100%;justify-content:center;">
+          <div class="ocr-ring"></div>
+          <div style="text-align:left;">
+            <div class="ocr-label" id="ocrLabel">กำลัง OCR ด้วย Tesseract.js...</div>
+            <div class="ocr-sub" id="ocrSub">กำลังโหลด OCR engine...</div>
+          </div>
+        </div>
+        <!-- Per-page progress bar -->
+        <div class="ocr-page-bar-wrap">
+          <div class="ocr-page-info">
+            <span id="ocrPageInfo">หน้า 0 / 0</span>
+            <span id="ocrPct">0%</span>
+          </div>
+          <div class="ocr-bar-track">
+            <div class="ocr-bar-fill" id="ocrBarFill"></div>
+          </div>
+        </div>
+        <!-- Page dot strip -->
+        <div class="ocr-pages" id="ocrPages"></div>
+        <!-- Confidence display -->
+        <div id="ocrConfWrap" style="display:none;">
+          <span class="ocr-conf" id="ocrConf">ความแม่นยำ: —</span>
+        </div>
+      </div>
+
+      <!-- Toast feedback -->
+      <div class="upload-toast" id="uploadToast">
+        <span id="toastIcon"></span>
+        <span id="toastMsg"></span>
+      </div>
+    </div>
+
+    <div class="upload-divider">หรือพิมพ์/วาง URL โดยตรง</div>
+    <textarea
+      class="url-textarea"
+      id="urlInput"
+      placeholder="วาง URL ที่ต้องการวิเคราะห์ที่นี่ (1 URL ต่อบรรทัด)&#10;&#10;ตัวอย่าง:&#10;shopee.co.th&#10;lazada.co.th&#10;booking.com&#10;github.com"
+      oninput="updateCounter()"
+    ></textarea>
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-label" id="progressLabel">Analyzing...</div>
+    </div>
+    <div class="action-bar">
+      <div class="url-counter" id="urlCounter">0 URLs detected</div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button class="btn btn-secondary" onclick="loadSampleData()">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Sample Data
+        </button>
+        <button class="btn btn-primary" onclick="analyzeURLs()">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+          วิเคราะห์ทั้งหมด
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Panel -->
+  <div class="panel fade-in" style="animation-delay:0.3s">
+    <div class="panel-header results-header">
+      <div class="panel-title">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+        </svg>
+        Analysis Results
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div class="filter-tabs">
+          <button class="filter-tab active" onclick="setFilter('all', this)">All</button>
+          <button class="filter-tab" onclick="setFilter('yes', this)">✓ Potential</button>
+          <button class="filter-tab" onclick="setFilter('no', this)">✗ No Match</button>
+          <button class="filter-tab" id="filterReview" onclick="setFilter('review', this)">⚠ Needs Review</button>
+        </div>
+        <div class="search-box">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+          </svg>
+          <input type="text" id="searchInput" placeholder="Search URL or type..." oninput="renderTable()">
+        </div>
+        <button class="btn btn-secondary" onclick="exportCSV()" id="exportBtn" style="display:none;">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Export CSV
+        </button>
+        <button class="btn btn-secondary" id="exportXlsxBtn" style="display:none" onclick="exportXLSX()">
+          <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          Export XLSX
+        </button>
+      </div>
+    </div>
+
+    <!-- Storage notice -->
+    <div class="storage-notice" id="storageNotice" style="display:none;">
+      <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/>
+      </svg>
+      ผลลัพธ์ถูกบันทึกไว้ในเครื่องแล้ว &nbsp;·&nbsp; <a onclick="clearStorage()">ล้างข้อมูลที่บันทึก</a>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrap">
+      <table id="resultsTable">
+        <thead>
+          <tr>
+            <th style="width:40px;">#</th>
+            <th class="sortable" id="th-url" onclick="sortBy('url')">Website URL <span class="sort-icon">⇅</span></th>
+            <th class="sortable" id="th-type" onclick="sortBy('type')">Category Type <span class="sort-icon">⇅</span></th>
+            <th>Keywords Found</th>
+            <th class="sortable" id="th-confidence" onclick="sortBy('confidence')">Confidence <span class="sort-icon">⇅</span></th>
+            <th class="sortable" id="th-potential" onclick="sortBy('potential')">Potential <span class="sort-icon">⇅</span></th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty State -->
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">
+        <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+      </div>
+      <div class="empty-title">ยังไม่มีข้อมูล</div>
+      <div class="empty-sub">วาง URL ในช่องด้านบน แล้วกด "วิเคราะห์ทั้งหมด" เพื่อเริ่มต้น</div>
+    </div>
+
+    <!-- Results count -->
+    <div id="resultsFooter" style="display:none;padding:12px 20px;border-top:1px solid var(--border);font-size:12px;color:var(--text-dim);font-family:'Space Mono',monospace;display:flex;justify-content:space-between;align-items:center;">
+      <span id="footerCount"></span>
+      <span style="color:var(--text-dim)">Powered by IBigkung</span>
+    </div>
+  </div>
+
+</div><!-- end app-wrapper -->
+
+<!-- Column Picker Modal -->
+<div class="modal-backdrop" id="colModal">
+  <div class="modal">
+    <div class="modal-title">เลือกคอลัมน์ที่มี URL</div>
+    <div class="modal-sub" id="colModalSub">พบหลายคอลัมน์ในไฟล์ กรุณาเลือกคอลัมน์ที่ต้องการดึง URL</div>
+    <div class="col-list" id="colList"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// DATA & STATE
+// ============================================================
+let allResults = [];
+let currentFilter = 'all';
+let sortKey = null;
+let sortDir = 1; // 1=asc, -1=desc
+let donutChartInstance = null;
+
+// ============================================================
+// CLASSIFICATION ENGINE — Enhanced with Thai brands & Confidence
+// ============================================================
+const RULES = [
+  {
+    type: 'Marketplace',
+    cssClass: 'marketplace',
+    keywords: ['lazada','shopee','jd.co.th','alibaba','aliexpress','amazon','amzn','taobao',
+      'tokopedia','tiktokshop','marketplace','weloveshopping','lnwshop','tarad'],
+    potential: true, weight: 10
+  },
+  {
+    type: 'E-commerce / Shop',
+    cssClass: 'ecom',
+    keywords: ['shop','store','cart','checkout','buy','order','product','purchase','ecom',
+      'mall','outlet','central','robinson','powerbuy','jib','advice','banana','bnn',
+      'b2s','se-ed','naiin','officemateclub','homepro','indexlivingmall','thann',
+      'watsons','boots','tops','gourmet','lotus','bigc','makro','tesco','villa','rimping',
+      'supersports','supersport','mebmarket','itopplus','siamparagon','emquartier',
+      'iconsiam','centralplaza','centralworld','the1','cpall','cpaxt','jaymart'],
+    potential: true, weight: 6
+  },
+  {
+    type: 'Payment / Fintech',
+    cssClass: 'finance',
+    keywords: ['pay','payment','paym','omise','2c2p','promptpay','stripe','paypal',
+      'gbprimepay','wallet','finance','fintech','banking','bank','credit','loan',
+      'kasikorn','kbank','scb','bbl','krungsri','ktb','tmb','ttb','uob','cimb',
+      'truemoney','airpay','rabbit','linebk','krungthai'],
+    potential: true, weight: 8
+  },
+  {
+    type: 'Service Booking',
+    cssClass: 'booking',
+    keywords: ['booking','reserve','reservation','ticket','hotel','flight','tour','travel',
+      'agoda','airbnb','klook','tripadvisor','expedia','traveloka','nok','lion',
+      'thaiairways','bangkokair','thaiair','thai-air'],
+    potential: true, weight: 7
+  },
+  {
+    type: 'Food Delivery',
+    cssClass: 'ecom',
+    keywords: ['foodpanda','grabfood','lineman','robinhood','wongnai','hungry','delivery',
+      'foodstory','pockeat','getfood','eatigo','ooca'],
+    potential: true, weight: 7
+  },
+  {
+    type: 'Price Comparison',
+    cssClass: 'ecom',
+    keywords: ['priceza','priceme','pricetag','compare','deal','discount','coupon','promo','offer'],
+    potential: true, weight: 5
+  },
+  {
+    type: 'Non-Commercial',
+    cssClass: 'general',
+    keywords: ['.gov','.gov.th','.edu','.ac.th','blog','wiki','wikipedia','forum','community','news','media','press'],
+    potential: false, weight: 0, exclude: true
+  }
+];
+
+const NEGATIVE_PATTERNS = [/\.gov(\.|\/|$)/i, /\.gov\.th/i, /\.edu(\.|\/|$)/i, /\.ac\.th/i, /\bblog\b/i, /\bwiki\b/i, /wikipedia/i];
+const CONFIDENCE_LEVELS = { HIGH: 'high', MEDIUM: 'medium', LOW: 'low', REVIEW: 'review' };
+
+function calcConfidence(foundKeywords, ruleWeight, isNegative) {
+  if (isNegative) return CONFIDENCE_LEVELS.LOW;
+  if (foundKeywords.length === 0) return CONFIDENCE_LEVELS.REVIEW;
+  const score = foundKeywords.length * ruleWeight;
+  if (score >= 10) return CONFIDENCE_LEVELS.HIGH;
+  if (score >= 5)  return CONFIDENCE_LEVELS.MEDIUM;
+  return CONFIDENCE_LEVELS.LOW;
+}
+
+function confLabel(c) {
+  if (c === CONFIDENCE_LEVELS.HIGH)   return { label: 'High',   cls: 'conf-high' };
+  if (c === CONFIDENCE_LEVELS.MEDIUM) return { label: 'Medium', cls: 'conf-medium' };
+  if (c === CONFIDENCE_LEVELS.LOW)    return { label: 'Low',    cls: 'conf-low' };
+  return { label: 'Review', cls: 'conf-review' };
+}
+
+function classifyURL(rawUrl) {
+  let url = rawUrl.trim().toLowerCase();
+  if (!url) return null;
+
+  let display = rawUrl.trim();
+  const urlLower = url.replace(/^https?:\/\//,'').replace(/^www\./,'');
+  const isNegative = NEGATIVE_PATTERNS.some(rx => rx.test(urlLower));
+
+  let matchedType = null;
+  let matchedClass = 'general';
+  let matchedPotential = false;
+  let foundKeywords = [];
+  let matchedWeight = 0;
+
+  if (!isNegative) {
+    for (const rule of RULES) {
+      if (rule.exclude) continue;
+      for (const kw of rule.keywords) {
+        if (urlLower.includes(kw)) {
+          if (!matchedType) {
+            matchedType = rule.type;
+            matchedClass = rule.cssClass;
+            matchedPotential = rule.potential;
+            matchedWeight = rule.weight;
+          }
+          if (!foundKeywords.includes(kw)) foundKeywords.push(kw);
+        }
+      }
+    }
+  }
+
+  let needsReview = false;
+  if (!matchedType) {
+    if (isNegative) {
+      if (/\.gov/i.test(urlLower))          matchedType = 'Government';
+      else if (/\.edu|\.ac\.th/i.test(urlLower)) matchedType = 'Education';
+      else if (/blog/i.test(urlLower))      matchedType = 'Blog';
+      else if (/wiki/i.test(urlLower))      matchedType = 'Wiki / Reference';
+      else                                  matchedType = 'Non-Commercial';
+      matchedClass = 'general';
+      matchedPotential = false;
+    } else {
+      matchedType = 'General Website';
+      matchedClass = 'general';
+      matchedPotential = false;
+      needsReview = true; // unknown — flag for manual review
+    }
+  }
+
+  const confidence = calcConfidence(foundKeywords, matchedWeight, isNegative && !matchedType);
+
+  return {
+    url: display, urlLower,
+    type: matchedType,
+    cssClass: matchedClass,
+    potential: matchedPotential,
+    keywords: foundKeywords.slice(0, 5),
+    confidence,
+    needsReview
+  };
+}
+
+// ============================================================
+// ANALYSIS FLOW — with deduplication
+// ============================================================
+function analyzeURLs() {
+  const raw = document.getElementById('urlInput').value;
+  const lines = raw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  if (lines.length === 0) {
+    showNotice('กรุณาวาง URL อย่างน้อย 1 รายการ');
+    return;
+  }
+
+  // Deduplicate
+  const seen = new Set();
+  const unique = lines.filter(l => { const k = l.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  const dupes = lines.length - unique.length;
+
+  const prog = document.getElementById('progressWrap');
+  const fill = document.getElementById('progressFill');
+  const label = document.getElementById('progressLabel');
+  prog.style.display = 'block';
+  fill.style.width = '0%';
+
+  if (dupes > 0) {
+    label.innerHTML = `<span class="dedup-notice">⚠ ลบ URL ซ้ำ ${dupes} รายการ</span>`;
+  }
+
+  allResults = [];
+  let i = 0;
+
+  const step = () => {
+    if (i < unique.length) {
+      const result = classifyURL(unique[i]);
+      if (result) allResults.push(result);
+      i++;
+      const pct = Math.round((i / unique.length) * 100);
+      fill.style.width = pct + '%';
+      if (dupes === 0) label.textContent = `Analyzing ${i}/${unique.length} — ${unique[i-1] || ''}`;
+
+      if (i < unique.length) {
+        requestAnimationFrame(step);
+      } else {
+        setTimeout(() => {
+          prog.style.display = 'none';
+          updateStats();
+          renderTable();
+          renderChart();
+          document.getElementById('exportBtn').style.display = '';
+          document.getElementById('exportXlsxBtn').style.display = '';
+          document.getElementById('resultsFooter').style.display = '';
+          document.getElementById('chartPanel').classList.add('visible');
+          saveToStorage();
+          document.getElementById('storageNotice').style.display = 'flex';
+        }, 300);
+      }
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+// ============================================================
+// STATS
+// ============================================================
+function updateStats() {
+  const total = allResults.length;
+  const yes   = allResults.filter(r => r.potential).length;
+  const no    = total - yes;
+  const rate  = total > 0 ? Math.round((yes/total)*100) : 0;
+
+  animateCount('statTotal', total);
+  animateCount('statYes', yes);
+  animateCount('statNo', no);
+  document.getElementById('statRate').textContent = total > 0 ? rate + '%' : '—';
+}
+
+function animateCount(id, target) {
+  const el = document.getElementById(id);
+  const start = parseInt(el.textContent) || 0;
+  const duration = 500;
+  const startTime = performance.now();
+  const update = (now) => {
+    const t = Math.min((now - startTime) / duration, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    el.textContent = Math.round(start + (target - start) * ease);
+    if (t < 1) requestAnimationFrame(update);
+  };
+  requestAnimationFrame(update);
+}
+
+// ============================================================
+// CHART
+// ============================================================
+const CHART_COLORS = {
+  'Marketplace':        '#a78bfa',
+  'E-commerce / Shop':  '#60a5fa',
+  'Payment / Fintech':  '#34d399',
+  'Service Booking':    '#fbbf24',
+  'Food Delivery':      '#f97316',
+  'Price Comparison':   '#38bdf8',
+  'Non-Commercial':     '#64748b',
+  'General Website':    '#475569',
+  'Government':         '#94a3b8',
+  'Education':          '#6ee7b7',
+  'Blog':               '#cbd5e1',
+  'Wiki / Reference':   '#9ca3af',
+};
+
+function renderChart() {
+  // Count by type
+  const typeCounts = {};
+  for (const r of allResults) {
+    typeCounts[r.type] = (typeCounts[r.type] || 0) + 1;
+  }
+  const sorted = Object.entries(typeCounts).sort((a,b) => b[1]-a[1]);
+  const labels = sorted.map(e => e[0]);
+  const counts = sorted.map(e => e[1]);
+  const colors = labels.map(l => CHART_COLORS[l] || '#60a5fa');
+
+  // Donut
+  if (donutChartInstance) donutChartInstance.destroy();
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  donutChartInstance = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: counts, backgroundColor: colors, borderWidth: 2, borderColor: '#0a1f3d', hoverOffset: 6 }]
+    },
+    options: {
+      cutout: '68%',
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} (${Math.round(ctx.raw/allResults.length*100)}%)` }
+      }},
+      animation: { animateScale: true, duration: 600 }
+    }
+  });
+
+  // Legend
+  document.getElementById('chartLegend').innerHTML = sorted.map(([type, count]) => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${CHART_COLORS[type]||'#60a5fa'}"></div>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${type}</span>
+      <span class="legend-count">${count}</span>
+    </div>
+  `).join('');
+
+  // Horizontal bar
+  const max = counts[0] || 1;
+  document.getElementById('barChart').innerHTML = sorted.map(([type, count]) => `
+    <div class="bar-row">
+      <div class="bar-label" title="${type}">${type}</div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${Math.round(count/max*100)}%;background:${CHART_COLORS[type]||'#60a5fa'}"></div>
+      </div>
+      <div class="bar-count">${count}</div>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// TABLE RENDERING
+// ============================================================
+function renderTable() {
+  const query  = (document.getElementById('searchInput').value || '').toLowerCase();
+  const tbody  = document.getElementById('resultsBody');
+  const empty  = document.getElementById('emptyState');
+  const footer = document.getElementById('footerCount');
+
+  let filtered = [...allResults];
+
+  // Filter
+  if (currentFilter === 'yes')    filtered = filtered.filter(r => r.potential);
+  if (currentFilter === 'no')     filtered = filtered.filter(r => !r.potential);
+  if (currentFilter === 'review') filtered = filtered.filter(r => r.needsReview);
+
+  // Search
+  if (query) {
+    filtered = filtered.filter(r =>
+      r.url.toLowerCase().includes(query) ||
+      r.type.toLowerCase().includes(query) ||
+      r.keywords.some(k => k.includes(query))
+    );
+  }
+
+  // Sort
+  if (sortKey) {
+    const confOrder = { high:3, medium:2, low:1, review:0 };
+    filtered.sort((a,b) => {
+      let av, bv;
+      if (sortKey === 'confidence') { av = confOrder[a.confidence]||0; bv = confOrder[b.confidence]||0; }
+      else if (sortKey === 'potential') { av = a.potential?1:0; bv = b.potential?1:0; }
+      else { av = (a[sortKey]||'').toLowerCase(); bv = (b[sortKey]||'').toLowerCase(); }
+      return av < bv ? -sortDir : av > bv ? sortDir : 0;
+    });
+  }
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    if (allResults.length > 0) {
+      empty.querySelector('.empty-title').textContent = 'ไม่พบผลลัพธ์';
+      empty.querySelector('.empty-sub').textContent = 'ลองเปลี่ยน filter หรือคำค้นหา';
+    }
+    footer.textContent = '';
+    return;
+  }
+
+  empty.style.display = 'none';
+  footer.textContent = `แสดง ${filtered.length} จาก ${allResults.length} รายการ`;
+
+  const reviewCount = allResults.filter(r => r.needsReview).length;
+  const filterTabReview = document.getElementById('filterReview');
+  if (filterTabReview) filterTabReview.textContent = `Needs Review (${reviewCount})`;
+
+  tbody.innerHTML = filtered.map((r, idx) => {
+    const cf = confLabel(r.confidence);
+    return `
+    <tr class="row-animate" style="animation-delay:${Math.min(idx * 0.02, 0.3)}s">
+      <td class="row-num">${idx + 1}</td>
+      <td class="url-cell">
+        <a href="${sanitize(r.url.startsWith('http') ? r.url : 'https://'+r.url)}" target="_blank" rel="noopener" title="${sanitize(r.url)}">
+          ${sanitize(truncate(r.url, 55))}
+        </a>
+        ${r.needsReview ? '<span class="review-tag">⚠ Review</span>' : ''}
+      </td>
+      <td><span class="type-badge ${r.cssClass}">${sanitize(r.type)}</span></td>
+      <td class="keywords-cell">
+        ${r.keywords.length > 0
+          ? r.keywords.map(k => `<span class="kw-tag">${sanitize(k)}</span>`).join('')
+          : '<span style="color:var(--text-dim)">—</span>'
+        }
+      </td>
+      <td><span class="conf-badge ${cf.cls}">${cf.label}</span></td>
+      <td>
+        <span class="potential-badge ${r.potential ? 'badge-yes' : 'badge-no'}">
+          <span class="badge-dot"></span>
+          ${r.potential ? 'Yes' : 'No'}
+        </span>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// SORT
+// ============================================================
+function sortBy(key) {
+  if (sortKey === key) sortDir *= -1;
+  else { sortKey = key; sortDir = 1; }
+
+  // Update header icons
+  ['url','type','confidence','potential'].forEach(k => {
+    const th = document.getElementById('th-' + k);
+    if (!th) return;
+    th.classList.remove('sort-asc','sort-desc');
+    th.querySelector('.sort-icon').textContent = '⇅';
+    if (k === key) {
+      th.classList.add(sortDir === 1 ? 'sort-asc' : 'sort-desc');
+      th.querySelector('.sort-icon').textContent = sortDir === 1 ? '↑' : '↓';
+    }
+  });
+  renderTable();
+}
+
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+// ============================================================
+// UTILITIES
+// ============================================================
+function sanitize(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function truncate(str, n) {
+  return str.length > n ? str.slice(0, n) + '…' : str;
+}
+function updateCounter() {
+  const lines = document.getElementById('urlInput').value.split('\n').filter(l => l.trim()).length;
+  document.getElementById('urlCounter').textContent = lines + ' URL' + (lines !== 1 ? 's' : '') + ' detected';
+}
+function clearInput() {
+  document.getElementById('urlInput').value = '';
+  updateCounter();
+}
+function showNotice(msg) {
+  const bar = document.getElementById('urlCounter');
+  const orig = bar.textContent;
+  bar.style.color = 'var(--red)';
+  bar.textContent = '⚠ ' + msg;
+  setTimeout(() => { bar.style.color = ''; bar.textContent = orig; }, 2500);
+}
+
+// ============================================================
+// LOCAL STORAGE
+// ============================================================
+const STORAGE_KEY = 'webAnalyzer_results_v2';
+
+function saveToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(allResults));
+  } catch(e) { /* quota exceeded or private mode */ }
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data) || data.length === 0) return;
+    allResults = data;
+    updateStats();
+    renderTable();
+    renderChart();
+    document.getElementById('exportBtn').style.display = '';
+    document.getElementById('exportXlsxBtn').style.display = '';
+    document.getElementById('resultsFooter').style.display = '';
+    document.getElementById('chartPanel').classList.add('visible');
+    document.getElementById('storageNotice').style.display = 'flex';
+  } catch(e) { /* corrupt data */ }
+}
+
+function clearStorage() {
+  localStorage.removeItem(STORAGE_KEY);
+  document.getElementById('storageNotice').style.display = 'none';
+  showNotice('ล้างข้อมูลที่บันทึกแล้ว');
+}
+
+// ============================================================
+// EXPORT CSV
+// ============================================================
+function exportCSV() {
+  if (allResults.length === 0) return;
+  const headers = ['#','URL','Type','Keywords','Confidence','Potential','Needs Review'];
+  const rows = allResults.map((r, i) => [
+    i + 1,
+    '"' + r.url.replace(/"/g,'""') + '"',
+    '"' + r.type.replace(/"/g,'""') + '"',
+    '"' + r.keywords.join(', ').replace(/"/g,'""') + '"',
+    r.confidence,
+    r.potential ? 'Yes' : 'No',
+    r.needsReview ? 'Yes' : 'No'
+  ]);
+  const csv = [headers, ...rows].map(r => r.join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = 'website_analysis_' + new Date().toISOString().slice(0,10) + '.csv';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// EXPORT XLSX
+// ============================================================
+function exportXLSX() {
+  if (allResults.length === 0) return;
+  const wsData = [
+    ['#','URL','Type','Keywords','Confidence','Potential','Needs Review'],
+    ...allResults.map((r, i) => [
+      i + 1, r.url, r.type, r.keywords.join(', '),
+      r.confidence.charAt(0).toUpperCase() + r.confidence.slice(1),
+      r.potential ? 'Yes' : 'No',
+      r.needsReview ? 'Yes' : 'No'
+    ])
+  ];
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+
+  // Column widths
+  ws['!cols'] = [
+    {wch:5},{wch:45},{wch:22},{wch:30},{wch:12},{wch:10},{wch:12}
+  ];
+
+  // Header style (bold) — note: basic SheetJS doesn't support cell styles without Pro,
+  // but we can freeze the header row
+  ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+
+  XLSX.utils.book_append_sheet(wb, ws, 'Analysis');
+
+  // Summary sheet
+  const typeCounts = {};
+  for (const r of allResults) typeCounts[r.type] = (typeCounts[r.type]||0)+1;
+  const summaryData = [
+    ['Category','Count'],
+    ...Object.entries(typeCounts).sort((a,b)=>b[1]-a[1])
+  ];
+  const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+  wsSummary['!cols'] = [{wch:25},{wch:10}];
+  XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary');
+
+  XLSX.writeFile(wb, 'website_analysis_' + new Date().toISOString().slice(0,10) + '.xlsx');
+}
+
+// ============================================================
+// SAMPLE DATA
+// ============================================================
+function loadSampleData() {
+  const samples = [
+    'shopee.co.th','lazada.co.th','jd.co.th','central.co.th',
+    'booking.com','agoda.com','klook.com','airbnb.com',
+    'omise.co','2c2p.com','kasikornbank.com','scb.co.th',
+    'priceza.com','priceme.co.nz',
+    'pantip.com','blognone.com','github.com',
+    'moph.go.th','chula.ac.th','wikipedia.org',
+    'foodpanda.co.th','grab.com','linebk.com',
+    'ichitangroup.com','carabao.co.th','cpall.co.th',
+    'makroclick.com','lotus-shop.co.th','bigc.co.th',
+    'sertiscorp.com','netmarkets.co.th','dittothailand.com',
+    'homepro.co.th','powerbuy.co.th','jib.co.th','advice.co.th',
+    'watsons.co.th','boots.co.th','topsmarket.com','villa.co.th'
+  ].join('\n');
+  document.getElementById('urlInput').value = samples;
+  updateCounter();
+}
+
+// Init
+updateCounter();
+loadFromStorage();
+
+// ============================================================
+// PDF.js WORKER SETUP
+// ============================================================
+if (typeof pdfjsLib !== 'undefined') {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+// ============================================================
+// DRAG & DROP HANDLERS
+// ============================================================
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.add('drag-over');
+}
+function handleDragLeave(e) {
+  document.getElementById('uploadZone').classList.remove('drag-over');
+}
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('uploadZone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processFile(file);
+}
+function handleFileSelect(e) {
+  const file = e.target.files[0];
+  if (file) processFile(file);
+  e.target.value = '';
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(type, msg, spinner = false) {
+  const toast = document.getElementById('uploadToast');
+  const icon  = document.getElementById('toastIcon');
+  const text  = document.getElementById('toastMsg');
+  toast.className = 'upload-toast ' + type;
+  toast.style.display = 'flex';
+  icon.innerHTML = spinner
+    ? '<span class="toast-spinner"></span>'
+    : (type === 'success' ? '✓' : type === 'error' ? '✗' : 'ℹ');
+  text.textContent = msg;
+}
+function hideToast() {
+  document.getElementById('uploadToast').style.display = 'none';
+}
+
+// ============================================================
+// ROUTE FILE BY TYPE
+// ============================================================
+function processFile(file) {
+  const name = file.name.toLowerCase();
+  showToast('info', `กำลังอ่านไฟล์: ${file.name}`, true);
+
+  if (name.endsWith('.csv')) {
+    parseCSV(file);
+  } else if (name.endsWith('.xlsx') || name.endsWith('.xls')) {
+    parseExcel(file);
+  } else if (name.endsWith('.pdf')) {
+    parsePDF(file);
+  } else {
+    showToast('error', 'ไฟล์ไม่รองรับ — กรุณาใช้ .xlsx, .xls, .csv หรือ .pdf');
+  }
+}
+
+// ============================================================
+// URL DETECTION HELPERS
+// ============================================================
+const URL_REGEX = /(?:https?:\/\/)?(?:www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z]{2,10}\b(?:[-a-zA-Z0-9()@:%_+.~#?&/=]*)/gi;
+const DOMAIN_LIKE = /^(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9][-a-zA-Z0-9.]{1,100}\.[a-zA-Z]{2,10}(?:\/\S*)?$/i;
+const URL_COLUMN_NAMES = ['website','url','domain','link','web','site','homepage','webpage','address'];
+
+function looksLikeURL(str) {
+  if (!str || typeof str !== 'string') return false;
+  const s = str.trim();
+  if (s.length < 4 || s.length > 300) return false;
+  return DOMAIN_LIKE.test(s);
+}
+function extractURLsFromText(text) {
+  const matches = text.match(URL_REGEX) || [];
+  return [...new Set(matches.filter(m => {
+    const parts = m.split('.');
+    const tld = parts[parts.length - 1].split('/')[0].split('?')[0];
+    return tld.length >= 2 && tld.length <= 10 && !/^\d+$/.test(tld);
+  }))];
+}
+function scoreColumnName(name) {
+  const lower = (name || '').toLowerCase().trim();
+  for (let i = 0; i < URL_COLUMN_NAMES.length; i++) {
+    if (lower.includes(URL_COLUMN_NAMES[i])) return URL_COLUMN_NAMES.length - i;
+  }
+  return 0;
+}
+
+// ============================================================
+// CSV PARSER
+// ============================================================
+function parseCSV(file) {
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: (results) => {
+      const data = results.data;
+      const fields = results.meta.fields || [];
+      if (!fields.length || !data.length) {
+        showToast('error', 'ไม่พบข้อมูลในไฟล์ CSV');
+        return;
+      }
+      detectAndPickColumn(data, fields, file.name);
+    },
+    error: (err) => showToast('error', 'อ่าน CSV ล้มเหลว: ' + err.message)
+  });
+}
+
+// ============================================================
+// EXCEL PARSER
+// ============================================================
+function parseExcel(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array' });
+      const sheetName = wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      const fields = json.length ? Object.keys(json[0]) : [];
+      if (!fields.length || !json.length) {
+        showToast('error', 'ไม่พบข้อมูลใน Sheet แรกของไฟล์');
+        return;
+      }
+      detectAndPickColumn(json, fields, file.name);
+    } catch (err) {
+      showToast('error', 'อ่าน Excel ล้มเหลว: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ============================================================
+// COLUMN DETECTION & SMART AUTO-SELECT
+// ============================================================
+let _pendingData = null;
+let _pendingCols = null;
+
+function detectAndPickColumn(data, fields, filename) {
+  const scored = fields.map(f => {
+    const nameScore = scoreColumnName(f) * 10;
+    const sample = data.slice(0, 20).map(r => String(r[f] || '')).filter(Boolean);
+    const urlHits = sample.filter(looksLikeURL).length;
+    const contentScore = sample.length > 0 ? Math.round((urlHits / sample.length) * 100) : 0;
+    return { field: f, nameScore, contentScore, total: nameScore + contentScore, sample: sample.slice(0, 3) };
+  }).sort((a, b) => b.total - a.total);
+
+  const best = scored[0];
+  if (best && (best.nameScore > 0 || best.contentScore >= 70)) {
+    const urls = extractURLColumn(data, best.field);
+    injectURLs(urls, filename, best.field);
+  } else {
+    _pendingData = data;
+    _pendingCols = scored;
+    openModal(scored, filename);
+  }
+}
+
+function extractURLColumn(data, field) {
+  return data
+    .map(row => String(row[field] || '').trim())
+    .filter(v => v.length > 0)
+    .filter((v, i, a) => a.indexOf(v) === i);
+}
+
+// ============================================================
+// PDF OCR via Tesseract.js (offline, browser-native)
+// ============================================================
+let _tesseractWorker = null;
+
+async function getTesseractWorker() {
+  if (_tesseractWorker) return _tesseractWorker;
+  _tesseractWorker = await Tesseract.createWorker(['eng', 'tha'], 1, {
+    logger: (m) => {
+      if (m.status === 'recognizing text') {
+        const pct = Math.round((m.progress || 0) * 100);
+        updateOcrPageProgress(pct);
+      } else if (m.status === 'loading language traineddata' || m.status === 'initializing api') {
+        document.getElementById('ocrSub').textContent = m.status + '...';
+      }
+    }
+  });
+  return _tesseractWorker;
+}
+
+function updateOcrPageProgress(pct) {
+  document.getElementById('ocrBarFill').style.width = pct + '%';
+  document.getElementById('ocrPct').textContent = pct + '%';
+}
+
+async function parsePDF(file) {
+  showToast('info', `กำลังเปิดไฟล์ PDF: ${file.name}`, true);
+  let pdf;
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
+  } catch(err) {
+    showToast('error', 'ไม่สามารถเปิด PDF ได้: ' + err.message);
+    return;
+  }
+
+  const totalPages = pdf.numPages;
+  const MAX_PAGES = 15;
+  const pagesToProcess = Math.min(totalPages, MAX_PAGES);
+
+  document.getElementById('ocrPages').innerHTML = Array.from({ length: pagesToProcess }, (_, i) =>
+    `<div class="ocr-page-dot" id="pdot-${i+1}" title="หน้า ${i+1}">P${i+1}</div>`
+  ).join('');
+
+  hideToast();
+  const ocrProg = document.getElementById('ocrProgress');
+  ocrProg.classList.add('active');
+  document.getElementById('ocrLabel').textContent = `Tesseract OCR — ${pagesToProcess} หน้า (offline)`;
+  document.getElementById('ocrSub').textContent = 'กำลังโหลด OCR engine ครั้งแรก...';
+  document.getElementById('ocrPageInfo').textContent = `หน้า 0 / ${pagesToProcess}`;
+
+  let worker;
+  try {
+    worker = await getTesseractWorker();
+  } catch(err) {
+    ocrProg.classList.remove('active');
+    showToast('error', 'โหลด Tesseract ล้มเหลว: ' + err.message);
+    return;
+  }
+
+  const allURLs = [];
+  let totalConf = 0, confCount = 0;
+
+  for (let p = 1; p <= pagesToProcess; p++) {
+    const dot = document.getElementById(`pdot-${p}`);
+    dot.classList.add('active');
+    dot.textContent = '…';
+    document.getElementById('ocrPageInfo').textContent = `หน้า ${p} / ${pagesToProcess}`;
+    document.getElementById('ocrSub').textContent = `กำลัง OCR หน้า ${p}...`;
+    document.getElementById('ocrBarFill').style.width = '0%';
+    document.getElementById('ocrPct').textContent = '0%';
+
+    try {
+      const page = await pdf.getPage(p);
+      const scale = 2.0;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width  = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      const { data } = await worker.recognize(canvas);
+      const text = data.text || '';
+      const conf  = data.confidence || 0;
+      totalConf += conf; confCount++;
+      const pageURLs = extractURLsFromText(text);
+      allURLs.push(...pageURLs);
+      dot.classList.remove('active'); dot.classList.add('done');
+      dot.textContent = pageURLs.length > 0 ? pageURLs.length : '✓';
+      dot.title = `หน้า ${p} — พบ ${pageURLs.length} URL, ความแม่นยำ ${Math.round(conf)}%`;
+      if (confCount > 0) {
+        document.getElementById('ocrConfWrap').style.display = '';
+        document.getElementById('ocrConf').textContent = `ความแม่นยำเฉลี่ย: ${Math.round(totalConf/confCount)}%`;
+      }
+    } catch(err) {
+      dot.classList.remove('active');
+      dot.style.borderColor = 'var(--red)'; dot.style.color = 'var(--red)'; dot.textContent = '✗';
+      dot.title = `หน้า ${p} — error: ${err.message}`;
+    }
+  }
+
+  updateOcrPageProgress(100);
+  document.getElementById('ocrSub').textContent = 'เสร็จสิ้น!';
+  await new Promise(r => setTimeout(r, 600));
+  ocrProg.classList.remove('active');
+  document.getElementById('ocrConfWrap').style.display = 'none';
+
+  const unique = [...new Set(allURLs)];
+  if (unique.length === 0) {
+    const note = totalPages > MAX_PAGES ? ` (ประมวลผลแค่ ${MAX_PAGES} หน้าแรก จาก ${totalPages} หน้า)` : '';
+    showToast('error', `ไม่พบ URL/Website ใน PDF นี้${note}`);
+  } else {
+    const pageNote = totalPages > MAX_PAGES ? ` (${MAX_PAGES}/${totalPages} หน้า)` : ` (${pagesToProcess} หน้า)`;
+    injectURLs(unique, file.name, `Tesseract OCR${pageNote}`);
+  }
+}
+
+// ============================================================
+// INJECT URLs INTO TEXTAREA
+// ============================================================
+function injectURLs(urls, filename, source) {
+  if (!urls || urls.length === 0) {
+    showToast('error', `ไม่พบ URL ที่ใช้ได้ในไฟล์ (จาก: ${source})`);
+    return;
+  }
+  const textarea = document.getElementById('urlInput');
+  const existing = textarea.value.trim();
+  const newContent = existing ? existing + '\n' + urls.join('\n') : urls.join('\n');
+  textarea.value = newContent;
+  updateCounter();
+  showToast('success', `✓ ดึง URL ได้ ${urls.length} รายการ จาก "${filename}" (คอลัมน์: ${source})`);
+  closeModal();
+}
+
+// ============================================================
+// COLUMN PICKER MODAL
+// ============================================================
+function openModal(scored, filename) {
+  hideToast();
+  document.getElementById('colModalSub').textContent =
+    `ไฟล์: ${filename} — พบ ${scored.length} คอลัมน์ กรุณาเลือกคอลัมน์ที่มี URL/Website`;
+  const list = document.getElementById('colList');
+  list.innerHTML = scored.map((col, idx) => `
+    <div class="col-item ${idx === 0 ? 'recommended' : ''}"
+      onclick="pickColumn('${col.field.replace(/'/g,"\\'")}')">
+      <div>
+        <div style="font-weight:600;">${sanitize(col.field)}</div>
+        <div class="col-preview">${col.sample.map(s => sanitize(truncate(s,40))).join(' · ') || '—'}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        ${idx === 0 ? '<span class="col-badge badge-rec">แนะนำ</span>' : ''}
+        <span class="col-badge badge-idx">#${idx+1}</span>
+      </div>
+    </div>
+  `).join('');
+  document.getElementById('colModal').classList.add('open');
+}
+
+function pickColumn(field) {
+  if (!_pendingData) return;
+  const urls = extractURLColumn(_pendingData, field);
+  injectURLs(urls, 'ไฟล์ที่อัปโหลด', field);
+}
+
+function closeModal() {
+  document.getElementById('colModal').classList.remove('open');
+  _pendingData = null; _pendingCols = null;
+}
+
+document.getElementById('colModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+</script>
+
+</body>
+</html>
